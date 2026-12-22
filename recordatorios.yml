@@ -1,0 +1,31 @@
+name: Recordatorios
+on:
+  schedule:
+    - cron: '0,30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i --no-save firebase-admin nodemailer
+      - run: node scripts/recordatorios.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_PASS: ${{ secrets.GMAIL_PASS }}
+      - name: Mantener activo el repositorio
+        run: |
+          D=$(date -u +%d%H); M=$(date -u +%M)
+          if [ "$M" -lt 30 ] && { [ "$D" = "0112" ] || [ "$D" = "1512" ]; }; then
+            git config user.name shalom-bot
+            git config user.email bot@users.noreply.github.com
+            git commit --allow-empty -m "keepalive"
+            git push
+          fi
