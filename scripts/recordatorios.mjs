@@ -1,5 +1,5 @@
 // Recordatorios gratis (GitHub Actions, corre cada 30 min):
-// - Pagos fijos: 3, 2 y 1 días antes y el mismo día, a la hora elegida en cada pago.
+// - Pagos fijos, tarjetas y planes a meses: 3, 2 y 1 días antes y el mismo día, a la hora elegida.
 // - Compromisos: 2 días antes (9:00), 1 día antes (9:00) y 2 horas antes.
 import fs from 'fs';
 const TEST=process.env.TEST_DATA;
@@ -19,12 +19,20 @@ const en=T=>L>=T&&L<T+W;
 const hm=s=>{const [a,b]=(s||'09:00').split(':');return (+a*60+ +b)*60000};
 const mxn=n=>Math.round(n).toLocaleString('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const msgs=[];
+const isoD=c=>new Date(c).toISOString().slice(0,10);
+const amt=(f,d)=>f.cg&&d>=f.cg.d?f.cg.m:f.m;
+const when=k=>k===0?'vence HOY':k===1?'vence mañana':'vence en '+k+' días';
 for(const f of (S.fx||[])){
-  let c=Date.UTC(+P.year,+P.month-1,f.d);if(c<hoy)c=Date.UTC(+P.year,+P.month,f.d);
-  if(f.p===new Date(c).toISOString().slice(0,10))continue;
-  for(const k of [3,2,1,0]){
-    if(en(c-k*DAY+hm(f.h))){msgs.push((f.t==='var'?'💳 ':'🔔 ')+f.n+': '+mxn(f.m)+(f.t==='var'?' (aprox.) ':' ')+(k===0?'vence HOY':k===1?'vence mañana':'vence en '+k+' días'));break}
+  const tj=f.t==='var'||f.tj;
+  for(const c of [Date.UTC(+P.year,+P.month-1,f.d),Date.UTC(+P.year,+P.month,f.d)]){
+    const d=isoD(c);if(d<(f.sd||'')||f.p===d||(f.ps||[]).includes(d))continue;
+    for(const k of [3,2,1,0]){if(en(c-k*DAY+hm(f.h))){msgs.push((tj?'💳 ':'🔔 ')+f.n+': '+mxn(amt(f,d))+(tj?' (aprox.) ':' ')+when(k));break}}
   }
+}
+for(const p of (S.pl||[])){
+  if(p.done)continue;
+  (p.pg||[]).forEach((g,i)=>{if(g.p)return;const c=Date.parse(g.d+'T00:00:00Z');
+    for(const k of [3,2,1,0]){if(en(c-k*DAY+hm(p.h||'09:00'))){msgs.push('📆 '+p.n+' ('+(i+1)+'/'+p.pg.length+'): '+mxn(g.m)+' '+when(k));break}}});
 }
 for(const e of (S.ev||[])){
   const s=Date.parse(e.d+'T00:00:00Z');if(isNaN(s))continue;
